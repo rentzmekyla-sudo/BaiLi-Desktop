@@ -6,6 +6,7 @@ namespace CodexDragonPet;
 
 public sealed class PetPrefs
 {
+    public bool CloseWithCodex { get; set; } = true;
     public bool FollowWindow { get; set; }
     public string DesktopScreen { get; set; } = "";
     public int PrefsVersion { get; set; } = 1;
@@ -165,6 +166,7 @@ public sealed class CreditsInfo
 
 public sealed class DailyRow
 {
+    [JsonPropertyName("hours")] public Dictionary<int,DailyRow>? Hours {get;set;}
     [JsonPropertyName("date")] public string Date { get; set; } = "";
     [JsonPropertyName("total")] public long Total { get; set; }
     [JsonPropertyName("input")] public long Input { get; set; }

@@ -35,7 +35,8 @@
             </ComboBox>
           </DockPanel>
 
-          <CheckBox x:Name="ChkAutoStart" Content="🚀 随 Codex 一起启动（开启 Codex 自动拉起，关闭同步退出）" Checked="OnAutoStartChanged" Unchecked="OnAutoStartChanged"/>
+          <CheckBox x:Name="ChkAutoStart" Content="🚀 随 Codex 一起启动" Checked="OnAutoStartChanged" Unchecked="OnAutoStartChanged"/>
+          <CheckBox x:Name="ChkClose" Content="随 Codex 关闭" ToolTip="检测到 Codex 退出 3 秒后关闭白璃，最小化不会退出" Margin="0,6,0,0" Checked="ToggleClose" Unchecked="ToggleClose"/>
         </StackPanel>
       </Border>
 

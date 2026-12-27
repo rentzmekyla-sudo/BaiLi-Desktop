@@ -43,7 +43,7 @@ const server = http.createServer((req, res) => {
     }
     if (urlObj.pathname === '/api/daily') {
       const days = parseInt(urlObj.searchParams.get('days') || '126', 10) || 126;
-      const daily = getDailyTokens({ codexHome: resolvedHome, days });
+      const daily = getDailyTokens({ codexHome: resolvedHome, days, all:urlObj.searchParams.get('days')==='0' });
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(daily));
       return;

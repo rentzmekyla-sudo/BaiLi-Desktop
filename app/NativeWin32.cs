@@ -93,10 +93,13 @@ public static class NativeWin32
             GetWindowThreadProcessId(h, out uint id);
             try
             {
+                if (h != _bound || id != _pid)
+                {
                 using var process = Process.GetProcessById((int)id);
                 if (process.ProcessName is not ("ChatGPT" or "Codex") ||
                     process.MainModule?.FileName.Contains(@"\OpenAI.Codex_", StringComparison.OrdinalIgnoreCase) != true)
                     return true;
+                }
             }
             catch (Exception) { return true; }
             bool valid = TryGetVisibleBounds(h, out var rect);

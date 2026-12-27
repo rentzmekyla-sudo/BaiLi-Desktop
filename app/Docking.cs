@@ -3,6 +3,24 @@ using Point = System.Windows.Point;
 
 namespace CodexDragonPet;
 
+public sealed class ExitTracker
+{
+    private bool seen;
+    private long? missing;
+    public bool ShouldClose(HostState state, bool enabled, long now)
+    {
+        if (state != HostState.Stopped)
+        {
+            if (state != HostState.Pending) seen = true;
+            missing = null;
+            return false;
+        }
+        if (!seen || !enabled) { missing = null; return false; }
+        missing ??= now;
+        return now - missing.Value >= 3000;
+    }
+}
+
 public static class Docking
 {
     public static double Limit(double value, double start, double end, double size) =>

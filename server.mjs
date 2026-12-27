@@ -60,37 +60,37 @@ function formatDailyText(daily, days) {
   return lines.join('\n');
 }
 
-function launchPet(extraArgs = ['--follow-codex']) {
-  const exePath = path.join(__dirname, 'bin', 'CodexDragonPet.exe');
-  if (!fs.existsSync(exePath)) {
-    return { ok: false, text: `未找到桌宠可执行文件：${exePath}，请先运行 build.ps1 构建安装。` };
-  }
-  const argLine = extraArgs.join(' ');
-  if (process.platform === 'win32') {
-    // Delegate via explorer.exe (Shell.Application) so CodexDragonPet.exe starts outside
-    // codex.exe's kill-on-close MCP Job Object and inherits the normal desktop environment.
-    const esc = (s) => String(s).replace(/'/g, "''");
-    const psCmd = `(New-Object -ComObject Shell.Application).ShellExecute('${esc(exePath)}', '${esc(argLine)}', '${esc(__dirname)}', 'open', 1)`;
-    const psExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-    const child = spawn(psExe, ['-NoProfile', '-WindowStyle', 'Hidden', '-NonInteractive', '-Command', psCmd], {
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: true
-    });
-    child.unref();
-  } else {
-    const child = spawn(exePath, extraArgs, { detached: true, stdio: 'ignore', windowsHide: false });
-    child.unref();
-  }
-  return { ok: true, text: 'Codex 龙娘额度桌宠已启动，将自动贴靠在 Codex 窗口右下角。' };
+let pendingLaunch;
+function launchPet() {
+  if (!pendingLaunch) pendingLaunch = startAndCheck().finally(() => { pendingLaunch = null; });
+  return pendingLaunch;
 }
 
-// Auto-launch the companion dragon pet whenever Codex boots this MCP server.
-// CodexDragonPet.exe enforces a single-instance Mutex so multiple MCP workers never duplicate the pet.
-if (process.env.CODEX_DRAGON_PET_NO_AUTOSTART !== '1') {
+async function startAndCheck() {
+  const exe = path.join(__dirname, 'bin', 'CodexDragonPet.exe');
+  const fail = reason => ({ok:false,text:'白璃未能启动：' + reason});
+  if (!fs.existsSync(exe)) return fail('未找到程序 ' + exe);
   try {
-    launchPet(['--follow-codex']);
-  } catch {}
+    const child = spawn(exe, ['--follow-codex'], {
+      cwd:__dirname, stdio:'ignore', detached:true, windowsHide:false
+    });
+    const status = await new Promise(resolve => {
+      const timeout = setTimeout(() => resolve('running'), 2200);
+      child.once('error', e => {clearTimeout(timeout); resolve(e.code || 'error');});
+      child.once('exit', code => {clearTimeout(timeout); resolve(code);});
+      child.unref();
+    });
+    if (status === 'running') {
+      process.kill(child.pid,0);
+      return {ok:true,text:'白璃正在运行（PID ' + child.pid + '）。'};
+    }
+    if (status === 0) return {ok:true,text:'白璃已有实例，未重复启动。'};
+    return fail('启动进程返回 ' + status);
+  } catch (err) {return fail(err.code || '进程已退出');}
+}
+
+if (process.env.CODEX_DRAGON_PET_NO_AUTOSTART !== '1') {
+  void launchPet().then(r => {if(!r.ok) console.error(r.text);});
 }
 
 let buffer = '';
@@ -118,7 +118,7 @@ process.stdin.on('data', async (chunk) => {
         result: {
           protocolVersion: request.params?.protocolVersion ?? '2024-11-05',
           capabilities: { tools: {} },
-          serverInfo: { name: 'baili-desktop', version: '1.0.0' }
+          serverInfo: { name: 'baili-desktop', version: '1.1.0' }
         }
       });
     } else if (method === 'ping') {
@@ -167,7 +167,7 @@ process.stdin.on('data', async (chunk) => {
           const daily = getDailyTokens({ days: Math.max(days, 30) });
           send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: formatDailyText(daily, days) }] } });
         } else if (name === 'codex_pet_start') {
-          const res = launchPet();
+          const res = await launchPet();
           send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: res.text }], isError: !res.ok } });
         } else {
           send({ jsonrpc: '2.0', id, error: { code: -32601, message: `Unknown tool: ${name}` } });

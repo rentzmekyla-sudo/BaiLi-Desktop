@@ -10,6 +10,12 @@ public partial class SettingsWindow : Window
     private readonly SoundPlayerService _sound;
     private readonly Action _onChanged;
     private bool _loading = true;
+    private void ToggleClose(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _prefs.CloseWithCodex = ChkClose.IsChecked == true;
+        _prefs.Save();
+    }
 
     public SettingsWindow(PetPrefs prefs, string rootDir, SoundPlayerService sound, Action onChanged)
     {
@@ -35,6 +41,7 @@ public partial class SettingsWindow : Window
         SelectByTag(CmbAutoHide, _prefs.BubbleAutoHideSec.ToString());
         SelectByTag(CmbSound, _prefs.SoundSet);
 
+        ChkClose.IsChecked = _prefs.CloseWithCodex;
         ChkAutoStart.IsChecked = App.IsAutoStartEnabled();
         ChkTurnCost.IsChecked = _prefs.TurnCostBubble;
         ChkEasterEgg.IsChecked = _prefs.CompletionEasterEgg;

@@ -14,10 +14,9 @@ namespace CodexDragonPet;
 public partial class MainWindow : Window
 {
     private readonly string _rootDir;
-    private readonly bool _followCodex;
-    private readonly DateTime _startedAt = DateTime.UtcNow;
-    private bool _hasSeenCodex = false;
-    private DateTime? _stoppedSince;
+    private readonly ExitTracker _exitTracker = new();
+    private long _lastVisible;
+    private string? _lastScreen;
     private readonly PetPrefs _prefs;
     private readonly TelemetryClient _telemetry;
     private readonly SoundPlayerService _sound;
@@ -92,7 +91,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _rootDir = rootDir;
-        _followCodex = followCodex;
+
         _prefs = PetPrefs.Load();
         _telemetry = new TelemetryClient(rootDir);
         _sound = new SoundPlayerService(rootDir);
@@ -101,7 +100,7 @@ public partial class MainWindow : Window
         ApplyVisualPrefs();
         SetupTrayIcon();
 
-        _dockTimer.Interval = TimeSpan.FromMilliseconds(90);
+        _dockTimer.Interval = TimeSpan.FromMilliseconds(50);
         _dockTimer.Tick += (_, _) => UpdateDockPosition();
 
         _telemetryTimer.Interval = TimeSpan.FromSeconds(2);
@@ -279,53 +278,33 @@ public partial class MainWindow : Window
     {
         var pet = new WindowInteropHelper(this).Handle;
         if (pet == 0) return;
-        if (!_prefs.FollowWindow)
+        var codex = NativeWin32.FindCodexWindow();
+        var now = Environment.TickCount64;
+        if (_exitTracker.ShouldClose(codex.State, _prefs.CloseWithCodex, now))
         {
-            _stoppedSince = null;
-            if (NativeWin32.IsIconic(pet)) WindowState = WindowState.Normal;
-            var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == _prefs.DesktopScreen) ?? Screen.PrimaryScreen!;
+            Close();
+            return;
+        }
+        bool waiting = codex.State is HostState.Pending or HostState.Stopped;
+        if (!_prefs.FollowWindow || waiting)
+        {
+            if (_prefs.FollowWindow && _lastVisible != 0 && now - _lastVisible < 3200) return;
+            _dockTimer.Interval = TimeSpan.FromMilliseconds(500);
+            var target = _prefs.FollowWindow ? _lastScreen : _prefs.DesktopScreen;
+            var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == target) ?? Screen.PrimaryScreen!;
             _dockArea = WorkArea(screen);
             if (!_dragStartScreen.HasValue)
             {
                 var point = Docking.Position(_dockArea, Width, Height, _prefs.DockCorner);
-                Left = point.X;
-                Top = point.Y;
+                if (Left != point.X) Left = point.X;
+                if (Top != point.Y) Top = point.Y;
             }
-            Topmost = true;
+            if (!Topmost) Topmost = true;
             if (!IsVisible) Show();
             return;
         }
-        Topmost = false;
-        var codex = NativeWin32.FindCodexWindow();
-        if (codex.State == HostState.Stopped)
-        {
-            if (_followCodex)
-            {
-                var now = DateTime.UtcNow;
-                _stoppedSince ??= now;
-                if ((_hasSeenCodex && (now - _stoppedSince.Value).TotalSeconds >= 8) ||
-                    (!_hasSeenCodex && (now - _startedAt).TotalSeconds >= 45))
-                {
-                    Close();
-                    return;
-                }
-            }
-        }
-        else
-        {
-            _hasSeenCodex = true;
-            _stoppedSince = null;
-        }
-        if (codex.State is HostState.Stopped or HostState.Pending)
-        {
-            if (!IsVisible) Show();
-            var fallback = WorkArea(Screen.PrimaryScreen!);
-            _dockArea = fallback;
-            var posWait = Docking.Position(fallback, Width, Height, _prefs.DockCorner);
-            Left = posWait.X;
-            Top = posWait.Y;
-            return;
-        }
+        _dockTimer.Interval = TimeSpan.FromMilliseconds(codex.State == HostState.Visible ? 50 : 200);
+        if (Topmost) Topmost = false;
         if (codex.State != HostState.Visible)
         {
             if (_dragStartScreen.HasValue)
@@ -334,17 +313,18 @@ public partial class MainWindow : Window
                 _isDragging = false;
                 PetImage.ReleaseMouseCapture();
             }
-            if (codex.State == HostState.Minimized && IsVisible)
-                NativeWin32.SyncLayer(pet, codex.Handle, true);
-            else if (IsVisible) HideWithPanels(pet);
+            if (IsVisible) HideWithPanels(pet);
             return;
         }
-        if (_isDragging) return;
+        if (_dragStartScreen.HasValue) return;
+        _lastVisible = now;
+        var monitor = Screen.FromHandle(codex.Handle);
+        _lastScreen = monitor.DeviceName;
         var r = codex.Rect;
         var dpi = VisualTreeHelper.GetDpi(this);
         _dockArea = new Rect(r.Left / dpi.DpiScaleX, r.Top / dpi.DpiScaleY,
                              r.Width / dpi.DpiScaleX, r.Height / dpi.DpiScaleY);
-        _dockArea.Intersect(WorkArea(Screen.FromHandle(codex.Handle)));
+        _dockArea.Intersect(WorkArea(monitor));
         if (_dockArea.Width < _prefs.Size + 24 || _dockArea.Height < _prefs.Size + 20)
         {
             HideWithPanels(pet);
@@ -871,7 +851,7 @@ public partial class MainWindow : Window
 
     private async void OpenDailyWindow()
     {
-        var daily = await _telemetry.GetDailyAsync(126);
+        var daily = await _telemetry.GetDailyAsync(0);
         if (!IsVisible || WindowState == WindowState.Minimized || daily == null || !daily.Ok) return;
         try { _dailyWindow?.Close(); } catch { }
         _dailyWindow = new DailyTokensWindow(daily);

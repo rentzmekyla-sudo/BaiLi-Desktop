@@ -294,26 +294,19 @@ function parseFile(fileInfo, nowMs) {
             const dReasoning = Math.max(0, cur.reasoning - prevTotals.reasoning);
             const dTotal = Math.max(0, cur.total - prevTotals.total);
 
-            if (dTotal > 0 || dInput > 0 || dOutput > 0) {
-              const dayKey = toLocalDateKey(validTsMs);
-              const bucket = res.daily[dayKey] || {
-                total: 0,
-                input: 0,
-                cached: 0,
-                output: 0,
-                reasoning: 0
-              };
-              bucket.total += dTotal || (dInput + dOutput);
-              bucket.input += dInput;
-              bucket.cached += dCached;
-              bucket.output += dOutput;
-              bucket.reasoning += dReasoning;
-              res.daily[dayKey] = bucket;
+            if (cur.total !== prevTotals.total && Number.isFinite(tsMs)) {
+              const day = toLocalDateKey(tsMs);
+              const input = Number(last?.input_tokens ?? dInput);
+              const output = Number(last?.output_tokens ?? dOutput);
+              (res.daily[day] ??= []).push({
+                key: [obj.timestamp,cur.total,last?.total_tokens].join('/'),
+                hour:new Date(tsMs).getHours(), input, output,
+                total:input+output,
+                cached:Number(last?.cached_input_tokens ?? dCached),
+                reasoning:Number(last?.reasoning_output_tokens ?? dReasoning)
+              });
             }
-
-            if (cur.total >= prevTotals.total) {
-              prevTotals = cur;
-            }
+            prevTotals = cur;
 
             res.inputTokens = cur.input;
             res.cachedInputTokens = cur.cached;
@@ -351,14 +344,14 @@ function parseFile(fileInfo, nowMs) {
 
 export function getDailyTokens(options = {}) {
   const codexHome = resolveCodexHome(options.codexHome);
-  const days = Math.max(7, Math.min(365, Number(options.days) || 126));
+  let days = Math.max(7, Math.min(365, Number(options.days) || 126));
   const nowMs = Number(options.nowMs) || Date.now();
   const tzOffsetMin = new Date(nowMs).getTimezoneOffset();
   const cachePath = path.join(resolveDataDir(codexHome), 'daily_cache.json');
 
-  const cache = readJsonSafe(cachePath, { version: 1, tzOffsetMin, entries: {} });
+  const cache = readJsonSafe(cachePath, { version: 2, tzOffsetMin, entries: {} });
   const validCache =
-    cache && cache.version === 1 && cache.tzOffsetMin === tzOffsetMin && cache.entries && typeof cache.entries === 'object'
+    cache && cache.version === 2 && cache.tzOffsetMin === tzOffsetMin && cache.entries && typeof cache.entries === 'object'
       ? cache.entries
       : {};
 
@@ -367,6 +360,11 @@ export function getDailyTokens(options = {}) {
   let cacheDirty = false;
 
   const aggregated = new Map();
+  const seen = new Set();
+  const empty = date => ({date,total:0,input:0,cached:0,output:0,reasoning:0,sessions:0});
+  const cutoff = new Date(nowMs);
+  cutoff.setDate(cutoff.getDate()-days+1);
+  const minimum = options.all ? '' : toLocalDateKey(cutoff.getTime());
 
   for (const fi of files) {
     const cached = validCache[fi.path];
@@ -381,23 +379,22 @@ export function getDailyTokens(options = {}) {
       cacheDirty = true;
     }
 
-    for (const [dayKey, vals] of Object.entries(dailyMap)) {
-      const acc = aggregated.get(dayKey) || {
-        date: dayKey,
-        total: 0,
-        input: 0,
-        cached: 0,
-        output: 0,
-        reasoning: 0,
-        sessions: 0
-      };
-      acc.total += vals.total || 0;
-      acc.input += vals.input || 0;
-      acc.cached += vals.cached || 0;
-      acc.output += vals.output || 0;
-      acc.reasoning += vals.reasoning || 0;
-      if ((vals.total || 0) > 0) acc.sessions += 1;
-      aggregated.set(dayKey, acc);
+    for (const [day, events] of Object.entries(dailyMap)) {
+      if (day < minimum) continue;
+      const acc = aggregated.get(day) ?? {...empty(day),hours:{}};
+      const touched = new Set();
+      for (const event of events) {
+        if (seen.has(event.key)) continue;
+        seen.add(event.key);
+        const hour = acc.hours[event.hour] ??= empty(String(event.hour));
+        for (const field of ['total','input','cached','output','reasoning']) {
+          acc[field] += event[field];
+          hour[field] += event[field];
+        }
+        if(!touched.has(event.hour)) hour.sessions++;
+        touched.add(event.hour);
+      }
+      if (touched.size) { acc.sessions++; aggregated.set(day,acc); }
     }
   }
 
@@ -405,14 +402,19 @@ export function getDailyTokens(options = {}) {
     cacheDirty = true;
   }
   if (cacheDirty && options.persistCache !== false) {
-    writeJsonAtomic(cachePath, { version: 1, tzOffsetMin, savedAtMs: nowMs, entries: nextEntries });
+    writeJsonAtomic(cachePath, { version: 2, tzOffsetMin, savedAtMs: nowMs, entries: nextEntries });
   }
 
   const series = [];
   const today = new Date(nowMs);
   today.setHours(12, 0, 0, 0);
+  if (options.all) {
+    const end=toLocalDateKey(nowMs);
+    const start=[...aggregated.keys()].sort()[0] || end;
+    days=Math.max(1,1+(Date.parse(end)-Date.parse(start))/86400000);
+  }
   for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(today.getTime() - i * 86400000);
+    const d = new Date(today); d.setDate(today.getDate()-i);
     const key = toLocalDateKey(d.getTime());
     const row = aggregated.get(key) || {
       date: key,
