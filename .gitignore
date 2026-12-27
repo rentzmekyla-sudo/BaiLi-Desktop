@@ -1,0 +1,20 @@
+# .NET / WPF build outputs (distributed via GitHub Releases, not tracked in git)
+app/bin/
+app/obj/
+tests/bin/
+tests/obj/
+bin/
+dist/
+
+# IDE & editor files
+.vs/
+.vscode/
+*.user
+*.suo
+*.pdb
+
+# Python / OS noise
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

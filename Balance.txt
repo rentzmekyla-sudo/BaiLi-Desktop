@@ -1,0 +1,10 @@
+﻿白璃桌宠 · 可选余额查询
+默认离线统计。官方额度取自 Codex 本地日志；没有数据时请先进行一轮对话。
+其他服务商：在 Windows 的“编辑账户的环境变量”中为当前用户设置以下三项：
+BAILI_PROVIDER  与 Codex config.toml 中的 model_provider 完全一致
+BAILI_USAGE_URL  服务商提供的完整 HTTPS 查询地址，例如 https://example.org/v1/usage
+BAILI_USAGE_KEY  该服务商专用的只读查询密钥（保存在用户环境变量中，同用户进程可读）
+修改后退出桌宠并重启 Codex；必要时重新登录 Windows。不要把密钥写入仓库。
+仅当上述名称匹配才向指定地址发送 GET，鉴权为 Authorization: Bearer。禁止跳转。
+兼容 quota.remaining、balance、remaining、data.balance；可选 quota.limit、unit、usage.today.actual_cost。
+不支持需要网页登录或不同签名格式的接口。约两分钟刷新一次，删除变量并重启即停用。
