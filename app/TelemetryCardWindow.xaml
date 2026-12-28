@@ -99,6 +99,7 @@
         <TextBlock x:Name="TxtPatCount" Text="摸头 0 次" FontSize="11" Foreground="#94A3B8" Margin="14,1,0,0"/>
       </StackPanel>
 
+      <Button Content="模型实验室" Click="OnCompare" Style="{StaticResource PillBtn}" Margin="0,0,0,6"/>
       <Button Content="第三方余额设置说明" Click="OnBalanceHelp" Style="{StaticResource PillBtn}" Margin="0,0,0,6"/>
       <Button Content="✨ 优化当前提示词" Click="OnOptimize" Style="{StaticResource PrimaryBtn}" Margin="0,0,0,6"/>
       <UniformGrid Columns="2" Margin="0,0,0,6">

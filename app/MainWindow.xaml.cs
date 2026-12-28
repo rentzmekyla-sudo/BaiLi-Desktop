@@ -184,6 +184,7 @@ public partial class MainWindow : Window
             };
             menu.Items.Add(follow);
             menu.Items.Add("🐉 显示额度气泡", null, (_, _) => Dispatcher.Invoke(() => ShowQuotaBubble()));
+            menu.Items.Add("模型实验室", null, (_, _) => Dispatcher.Invoke(FingerprintWindow.Open));
             menu.Items.Add("📅 每日 Token 统计", null, (_, _) => Dispatcher.Invoke(() => OpenDailyWindow()));
             menu.Items.Add("⚙️ 挂件设置", null, (_, _) => Dispatcher.Invoke(() => OpenSettingsWindow()));
             menu.Items.Add("❌ 退出桌宠", null, (_, _) => Dispatcher.Invoke(() => Close()));

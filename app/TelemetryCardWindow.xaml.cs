@@ -167,6 +167,13 @@ public partial class TelemetryCardWindow : Window
         else { window.WindowState = WindowState.Normal; window.Activate(); }
     }
 
+    private void OnCompare(object sender, RoutedEventArgs e)
+    {
+        _allowCloseOnDeactivate = false;
+        Close();
+        FingerprintWindow.Open();
+    }
+
     private void OnDailyClick(object sender, RoutedEventArgs e)
     {
         _allowCloseOnDeactivate = false;

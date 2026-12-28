@@ -1,0 +1,46 @@
+<Window Icon="/CodexDragonPet;component/BaiLi.ico" x:Class="CodexDragonPet.FingerprintWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="白璃 · 模型实验室" Width="920" Height="790" MinWidth="740" MinHeight="540" WindowStartupLocation="CenterScreen" Background="#F6F6FC" FontFamily="Microsoft YaHei UI" FontSize="13" Foreground="#292946">
+<Window.Resources>
+<Style TargetType="TextBox"><Setter Property="Padding" Value="8,6"/><Setter Property="BorderBrush" Value="#DAD9EF"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+<Style TargetType="ComboBox"><Setter Property="Padding" Value="7,5"/></Style>
+<Style TargetType="Border" x:Key="Card"><Setter Property="Background" Value="White"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="16"/><Setter Property="Margin" Value="0,0,0,12"/></Style>
+</Window.Resources>
+<DockPanel Margin="22,16">
+<StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+<TextBlock Text="模型实验室" FontSize="24" FontWeight="Bold"/>
+<TextBlock Text="使用相同题目和参数，比较接口返回的模型名、system_fingerprint 和回答。指纹不代表模型身份认证。" Foreground="#656581" Margin="0,5,0,0"/>
+</StackPanel>
+<DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+<Button DockPanel.Dock="Right" x:Name="Go" Click="Run" Content="开始测试" Width="116" Style="{StaticResource PrimaryBtn}"/>
+<Button DockPanel.Dock="Right" Content="复制结果" Click="Copy" Width="92" Margin="0,0,10,0" Style="{StaticResource PillBtn}"/>
+<TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" Text="每次请求都可能消耗所选账号额度。未勾选记住账号时，关闭窗口即清空 Key。"/>
+</DockPanel>
+<ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto">
+<StackPanel>
+<Border Style="{StaticResource Card}"><DockPanel>
+<Button DockPanel.Dock="Right" x:Name="History" Content="历史记录" Click="ShowHistory" Style="{StaticResource PillBtn}"/>
+<ComboBox x:Name="Mode" Width="214" DockPanel.Dock="Left" SelectedIndex="1" SelectionChanged="SwitchMode">
+<ComboBoxItem>自定义 · 指纹对比</ComboBoxItem><ComboBoxItem>快速测智 · 7 题</ComboBoxItem><ComboBoxItem>标准测智 · 14 题</ComboBoxItem><ComboBoxItem>深度测智 · 21 题</ComboBoxItem><ComboBoxItem>Dubias · 行为指纹</ComboBoxItem></ComboBox>
+<TextBlock x:Name="Weights" Margin="14,0" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#604BA0" Text="逻辑 20 · 数学 15 · 代码推演 20 · 长文检索 15 · 指令 15 · 中文 10 · JSON 5"/>
+</DockPanel></Border>
+<TextBlock x:Name="ProbeHint" Margin="8,0,8,12" TextWrapping="Wrap" Text="每账号每轮 3 次数字采样，直连所选接口，本机匹配 Dubias 指纹库。排名只比较库内候选，不能证明模型身份或能力下降。"/>
+<StackPanel x:Name="Inputs">
+<Border Style="{StaticResource Card}">
+<StackPanel>
+<DockPanel><Button DockPanel.Dock="Right" Content="＋ 添加账号" Click="Add" Style="{StaticResource PillBtn}"/><TextBlock Text="测试账号" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/></DockPanel>
+<TextBlock Margin="0,6" Foreground="#656581" Text="勾选参与测试的账号，核对 HTTPS 地址后输入对应 API Key。可使用相同服务商的不同账号。"/>
+<CheckBox x:Name="Remember" Margin="0,4,0,6" Content="记住全部账号和 Key（当前 Windows 用户加密保存，取消勾选即删除）"/>
+<StackPanel x:Name="Rows"/>
+</StackPanel></Border>
+<Border Style="{StaticResource Card}"><StackPanel>
+<Grid><Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<StackPanel Margin="0,0,10,0"><TextBlock Text="模型 ID"/><TextBox x:Name="Model" ToolTip="填写服务商提供的模型 ID"/></StackPanel>
+<StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Text="思考强度"/><ComboBox x:Name="Effort" SelectedIndex="0"><ComboBoxItem>默认</ComboBoxItem><ComboBoxItem>low</ComboBoxItem><ComboBoxItem>medium</ComboBoxItem><ComboBoxItem>high</ComboBoxItem></ComboBox></StackPanel>
+<StackPanel Grid.Column="2" Margin="0,0,10,0"><TextBlock Text="并发数"/><ComboBox x:Name="Parallelism" SelectedIndex="0"><ComboBoxItem>1</ComboBoxItem><ComboBoxItem>2</ComboBoxItem><ComboBoxItem>3</ComboBoxItem></ComboBox></StackPanel>
+<StackPanel Grid.Column="3"><TextBlock Text="每账号轮数"/><ComboBox x:Name="Rounds" SelectedIndex="0"><ComboBoxItem>1</ComboBoxItem><ComboBoxItem>2</ComboBoxItem><ComboBoxItem>3</ComboBoxItem></ComboBox></StackPanel>
+</Grid>
+<StackPanel x:Name="Custom"><DockPanel Margin="0,14,0,6"><Button DockPanel.Dock="Right" Content="恢复默认" Click="Reset" Style="{StaticResource PillBtn}"/><TextBlock Text="提示词" FontWeight="Bold" VerticalAlignment="Center"/></DockPanel>
+<TextBox x:Name="Prompt" AcceptsReturn="True" TextWrapping="Wrap" Height="92" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" MaxLength="20000"/></StackPanel>
+</StackPanel></Border></StackPanel>
+<Border Style="{StaticResource Card}"><StackPanel><TextBlock x:Name="Heading" Text="测试结果" FontSize="16" FontWeight="Bold"/>
+<TextBox x:Name="Results" IsReadOnly="True" BorderThickness="0" TextWrapping="Wrap" MinHeight="88" Text="开始后，这里会显示每轮指纹、耗时、Token 和回答原文。"/></StackPanel></Border>
+</StackPanel></ScrollViewer></DockPanel></Window>
